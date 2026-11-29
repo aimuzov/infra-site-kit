@@ -170,7 +170,7 @@
 		"@astrojs/svelte": "9.1.6",
 		"@lucide/svelte": "1.39.0",
 		"@playwright/test": "1.64.0",
-		"@sveltejs/vite-plugin-svelte": "7.3.1",
+		"@sveltejs/vite-plugin-svelte": "7.3.2",
 		"astro": "7.4.13",
 		"oxlint": "1.87.0",
 		"pagefind": "1.5.2",
