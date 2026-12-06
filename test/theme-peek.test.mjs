@@ -10,6 +10,7 @@ import { coverRadius, themePeek } from '../site/theme-peek.js'
 const page = {
 	scheme: 'light',
 	hover: true,
+	reducedMotion: false,
 	/** @type {Record<string, Function>} */
 	listeners: {},
 	/** @type {Map<number, Function>} */
@@ -28,6 +29,7 @@ function element(rect = { left: 0, top: 0, width: 0, height: 0 }) {
 	const classes = new Set()
 	const el = {
 		rect,
+		hovered: false,
 		reads: 0,
 		/** @type {Record<string, Function>} */
 		listeners: {},
@@ -49,6 +51,7 @@ function element(rect = { left: 0, top: 0, width: 0, height: 0 }) {
 
 			return el.rect
 		},
+		matches: (selector) => selector === ':hover' && el.hovered,
 		addEventListener: (name, fn) => (el.listeners[name] = fn),
 		removeEventListener: (name) => delete el.listeners[name],
 		replaceChildren: (...children) => (el.children = children),
@@ -72,7 +75,11 @@ Object.assign(globalThis, {
 	scrollY: 0,
 	addEventListener: (name, fn) => (page.listeners[name] = fn),
 	removeEventListener: (name) => delete page.listeners[name],
-	matchMedia: (query) => ({ matches: query === '(hover: hover)' && page.hover }),
+	matchMedia: (query) => ({
+		matches:
+			(query === '(hover: hover)' && page.hover) ||
+			(query === '(prefers-reduced-motion: reduce)' && page.reducedMotion),
+	}),
 	getComputedStyle: () => ({ colorScheme: page.scheme }),
 	requestAnimationFrame: (run) => (page.frames.set(++page.lastFrame, run), page.lastFrame),
 	cancelAnimationFrame: (id) => page.frames.delete(id),
@@ -100,13 +107,48 @@ test('the package exports the theme peek files it ships', () => {
 	for (const target of ['./theme-peek.js', './theme-peek.css']) assert.ok(pkg.exports[target], target)
 })
 
-test('the peek stays off without a mouse', () => {
-	page.hover = false
+test('an already hovered button stays off without a mouse or with reduced motion', (t) => {
+	const anchor = button(100, 10)
 
-	assert.equal(themePeek(button(100, 10)), undefined)
+	anchor.hovered = true
+	t.mock.property(page, 'hover', false)
+	assert.equal(themePeek(anchor), undefined)
 	assert.deepEqual(Object.keys(page.listeners), [])
 
 	page.hover = true
+	t.mock.property(page, 'reducedMotion', true)
+	assert.equal(themePeek(anchor), undefined)
+	assert.deepEqual(Object.keys(page.listeners), [])
+})
+
+test('a button already under the pointer opens on attachment', (t) => {
+	const anchor = button(100, 10)
+
+	anchor.hovered = true
+	t.after(themePeek(anchor))
+	page.flush()
+
+	assert.equal(peeks().length, 1)
+	assert.equal(peeks()[0].classList.contains('theme-peek--open'), true)
+})
+
+test('reattaching under the pointer after a click keeps the preview dismissed until the next entry', (t) => {
+	const anchor = button(100, 10)
+	const cleanup = themePeek(anchor)
+
+	anchor.hovered = true
+	anchor.listeners.pointerenter()
+	anchor.listeners.click()
+	cleanup()
+
+	t.after(themePeek(anchor))
+	page.flush()
+	assert.equal(peeks().length, 0)
+
+	anchor.listeners.pointerleave()
+	anchor.listeners.pointerenter()
+	page.flush()
+	assert.equal(peeks().length, 1)
 })
 
 test('scrolls between two frames are drawn once, measuring the button once', () => {
