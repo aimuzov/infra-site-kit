@@ -199,7 +199,7 @@ export function themePeek(anchor, { target = (current) => (current === 'dark' ? 
 	/** Радиус раскрытого круга для последних центра и вьюпорта, меняется только при скролле и ресайзе. */
 	let open = { key: '', r: 0 }
 
-	const entry = { target, hovered: false, render, settle }
+	const entry = { target, hovered: anchor.matches(':hover'), render, settle }
 
 	/**
 	 * @param {number} cx
@@ -346,6 +346,8 @@ export function themePeek(anchor, { target = (current) => (current === 'dark' ? 
 	anchor.addEventListener('pointerenter', onEnter)
 	anchor.addEventListener('pointerleave', onLeave)
 	anchor.addEventListener('click', onClick)
+
+	if (entry.hovered && !dismissed) schedule()
 
 	return () => {
 		peeks.delete(anchor)
